@@ -33,10 +33,23 @@ export async function crawlPage(targetUrl: string): Promise<PageData> {
   let browser: Browser | null = null;
   
   try {
-    const { chromium } = await import('playwright');
-    browser = await chromium.launch({
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
-    });
+    if (process.env.VERCEL === '1') {
+      const [{ chromium }, chromiumServerless] = await Promise.all([
+        import('playwright-core'),
+        import('@sparticuz/chromium'),
+      ]);
+
+      browser = await chromium.launch({
+        args: chromiumServerless.default.args,
+        executablePath: await chromiumServerless.default.executablePath(),
+        headless: true,
+      });
+    } else {
+      const { chromium } = await import('playwright');
+      browser = await chromium.launch({
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+      });
+    }
     const context = await browser.newContext({
       userAgent: 'SiteLaunchCheck-Crawler/1.0',
       ignoreHTTPSErrors: true, // We want to check HTTPS errors manually, so we ignore them here to let the page load
