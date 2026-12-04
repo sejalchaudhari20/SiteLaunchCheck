@@ -11,6 +11,8 @@ import { runMobileChecks } from '@/lib/checks/mobile';
 import { calculateAuditScore } from '@/lib/scoring/scoring';
 import { reportRepository } from '@/lib/reports/repository';
 
+export const runtime = 'nodejs';
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const url = searchParams.get('url');
@@ -20,7 +22,6 @@ export async function GET(request: Request) {
   }
 
   try {
-    const parsedUrl = new URL(url);
     if (!isSafeUrl(url)) {
       return NextResponse.json({ error: 'Invalid or unsafe URL provided.' }, { status: 400 });
     }
@@ -74,8 +75,9 @@ export async function GET(request: Request) {
     // 5. Return structured ReportData
     return NextResponse.json(reportData);
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Audit Error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to analyze website.' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to analyze website.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

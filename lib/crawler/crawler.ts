@@ -1,4 +1,4 @@
-import { chromium, Browser, Page } from 'playwright';
+import type { Browser } from 'playwright';
 import { PageData } from './types';
 
 // Helper for SSRF protection
@@ -33,6 +33,7 @@ export async function crawlPage(targetUrl: string): Promise<PageData> {
   let browser: Browser | null = null;
   
   try {
+    const { chromium } = await import('playwright');
     browser = await chromium.launch({
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
     });
@@ -122,8 +123,9 @@ export async function crawlPage(targetUrl: string): Promise<PageData> {
       title,
       mobileLayoutResults,
     };
-  } catch (error: any) {
-    throw new Error(`Crawling failed: ${error.message}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Crawling failed: ${message}`);
   } finally {
     if (browser) {
       await browser.close();

@@ -10,6 +10,7 @@ import IssueList from '@/components/audit/IssueList';
 import AuditLoading from '@/components/audit/AuditLoading';
 import AuditError from '@/components/audit/AuditError';
 import { trackAuditCompleted, trackAuditFailed } from '@/lib/analytics';
+import type { ReportData } from '@/types/audit';
 
 function AuditDashboardContent() {
   const searchParams = useSearchParams();
@@ -18,7 +19,7 @@ function AuditDashboardContent() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ReportData | null>(null);
   
   const [selectedStatus, setSelectedStatus] = useState<FilterStatus>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -30,20 +31,42 @@ function AuditDashboardContent() {
   const fetchAudit = async (targetUrl: string) => {
     try {
       const res = await fetch(`/api/audit?url=${encodeURIComponent(targetUrl)}`);
-      const json = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(json.error || 'Failed to analyze website.');
+      const responseBody = await res.text();
+      let json: unknown;
+
+      try {
+        json = responseBody ? JSON.parse(responseBody) : {};
+      } catch {
+        throw new Error(`Audit service returned an invalid response (HTTP ${res.status}).`);
       }
       
-      setData(json);
+      if (!res.ok) {
+        const apiError = typeof json === 'object' && json !== null && 'error' in json &&
+          typeof json.error === 'string'
+          ? json.error
+          : `Failed to analyze website (HTTP ${res.status}).`;
+        throw new Error(apiError);
+      }
+
+      if (!responseBody) {
+        throw new Error('Audit service returned an empty response.');
+      }
+
+      if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+        throw new Error('Audit service returned an invalid response.');
+      }
+
+      const reportData = json as ReportData;
+      
+      setData(reportData);
       setError(null);
-      trackAuditCompleted(json);
-    } catch (err: any) {
-      setError(err.message);
+      trackAuditCompleted(reportData);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to analyze website.';
+      setError(errorMessage);
       
       // Basic error classification for analytics
-      const errorMsg = err.message.toLowerCase();
+      const errorMsg = errorMessage.toLowerCase();
       let errorType = 'unknown';
       if (errorMsg.includes('invalid') || errorMsg.includes('url')) errorType = 'invalid_url';
       else if (errorMsg.includes('timeout')) errorType = 'timeout';
@@ -83,7 +106,7 @@ function AuditDashboardContent() {
   if (!data) return null;
 
   // Extract unique categories from results dynamically
-  const categories = Array.from(new Set(data.results.map((r: any) => r.category))) as string[];
+  const categories = Array.from(new Set(data.results.map((result) => result.category)));
   
   return (
     <div className="bg-gray-50 pb-24 pt-8 h-full min-h-[calc(100vh-64px)]">
