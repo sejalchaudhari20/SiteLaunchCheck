@@ -4,12 +4,12 @@ SiteLaunchCheck is a website pre-launch QA tool for freelancers, designers, and 
 
 ## Quick start
 
-**Requirements:** Node.js 20.9 or newer and npm.
+**Requirements:** Node.js 22.17 or newer (or Node.js 24+) and npm. A PostgreSQL database is also required.
 
 ```bash
+Copy-Item .env.example .env
+# Set DATABASE_URL and DATABASE_URL_UNPOOLED in .env using your Neon connection strings.
 npm ci
-npx prisma generate
-npx prisma db push
 npm run dev
 ```
 
@@ -22,7 +22,7 @@ Open [http://localhost:3000](http://localhost:3000). For full setup instructions
 - `lib/checks/` — Website audit checks by category
 - `lib/crawler/` — Page fetching and parsing
 - `lib/scoring/` — Audit scoring
-- `lib/reports/` — SQLite-backed reports and feedback
+- `lib/reports/` — PostgreSQL-backed reports and feedback
 - `prisma/` — Database schema
 - `tests/` — Vitest tests
 
